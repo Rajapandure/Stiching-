@@ -16,7 +16,18 @@ Production-ready Next.js App Router + Supabase PostgreSQL application for garmen
    - `SUPABASE_SERVICE_ROLE_KEY` (Server-only; used by `/api/admin/users`)
 3. Deploy. `vercel.json` automatically applies strict HTTP security headers (`HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
 
-## 3. Security Architecture
+## 3. Render Deployment
+1. In Render, choose **New → Blueprint** and connect this repository. Render reads the root `render.yaml` and creates the Node.js web service.
+2. In the Render service's **Environment** settings, set:
+   - `NEXT_PUBLIC_SUPABASE_URL` — Supabase Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase anon/public key
+   - `SUPABASE_SERVICE_ROLE_KEY` — Supabase service-role key (**secret; never expose it with a `NEXT_PUBLIC_` prefix**)
+3. Save the variables and deploy. The Blueprint uses `npm install`, `npm run build`, and `npm run start`.
+4. Confirm the Supabase schema and user profiles are already configured before testing login.
+
+**Important:** The app cannot complete login or database operations until the three Supabase environment variables point to the correct Supabase project. Keep the service-role key private.
+
+## 4. Security Architecture
 - **PostgreSQL Row-Level Security (RLS):** Line Writers can only read/write `employees`, `shift_meta`, and `production_entries` for their own `assigned_line`.
 - **Server-Side Admin API:** User creation/password resets and full-year CSV exports are authenticated via Supabase SSR cookies and verified against `profiles.role = 'admin'`.
 - **CSV Formula Injection Protection:** Exported cells starting with `=`, `+`, `-`, or `@` are neutralized.
