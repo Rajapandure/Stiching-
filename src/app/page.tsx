@@ -152,10 +152,29 @@ export default function HomePage() {
     if (!file) return;
     const text = await file.text();
     const lines = text.split(/\r?\n/).filter(Boolean);
-    const parse = (line: string) => line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)?.map(x=>x.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"').trim()) || [];
-    const headers = parse(lines.shift() || '').map(x=>x.toLowerCase().replace(/[^a-z0-9]/g,''));
-    const idx = (names:string[]) => headers.findIndex(h=>names.includes(h));
-    const records = lines.map(l=>{ const c=parse(l); return { line_no:num(c[idx(['lineno','line'])]), card_no:c[idx(['cardno','cardnumber','card'])]||'', name:c[idx(['name','employeename')]||'', doj:c[idx(['doj','dateofjoining')]||'', grade:c[idx(['grade')]||'', section:c[idx(['section')]||'', optn_code:c[idx(['optncode','operationcode','optcode')]||'', machine:c[idx(['machine')]||'', operation:c[idx(['operation','operationname')]||'', sam:num(c[idx(['sam')]), is_active:true }; }).filter(x=>x.line_no>=1&&x.line_no<=14&&x.card_no&&x.name);
+    const parse = (line: string) => {
+      const out: string[] = []; let value = ''; let quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"' && quoted && line[i + 1] === '"') { value += '"'; i++; }
+        else if (ch === '"') quoted = !quoted;
+        else if (ch === ',' && !quoted) { out.push(value.trim()); value = ''; }
+        else value += ch;
+      }
+      out.push(value.trim()); return out;
+    };
+    const headers = parse(lines.shift() || '').map(x => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const idx = (names: string[]) => headers.findIndex(h => names.includes(h));
+    const records = lines.map(l => {
+      const c = parse(l);
+      const get = (names: string[]) => { const i = idx(names); return i >= 0 ? (c[i] || '') : ''; };
+      return {
+        line_no: num(get(['lineno', 'line'])), card_no: get(['cardno', 'cardnumber', 'card']),
+        name: get(['name', 'employeename']), doj: get(['doj', 'dateofjoining']),
+        grade: get(['grade']), section: get(['section']), optn_code: get(['optncode', 'operationcode', 'optcode']),
+        machine: get(['machine']), operation: get(['operation', 'operationname']), sam: num(get(['sam'])), is_active: true
+      };
+    }).filter(x => x.line_no >= 1 && x.line_no <= 14 && x.card_no && x.name);
     if (!records.length) { setMessage('No valid rows. Required CSV headers: Line No, Card No, Name, SAM.'); return; }
     const { error: err } = await supabase.from('employees').upsert(records, { onConflict:'card_no' });
     if (err) setMessage(err.message); else { setMessage(records.length + ' employee records imported to Supabase.'); await loadEmployees(); await loadDay(); }
