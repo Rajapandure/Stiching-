@@ -23,7 +23,7 @@ const emptyEntry = (date: string, line: number, e?: Employee): Entry => ({
 const num = (v: unknown) => Number(v) || 0;
 
 export default function HomePage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
